@@ -269,21 +269,20 @@ $("muteBtn").addEventListener("click", () => {
   if (!muted) playSfx("click");
 });
 
-function onTitleTap(ev) {
-  if (!audioReady) {
-    initAudio();
-    playSfx("click");
-    const saved = loadSave();
-    if (saved && saved.status === "running") {
-      $("tapStartBtn").style.display = "none";
-      $("continueBtn").style.display = "flex";
-      $("newGameBtn").style.display = "flex";
-      $("titleHint").textContent = "セーブデータがあります";
-    } else {
-      $("titleHint").textContent = "音の準備ができました。もう一度タップで開始します";
-    }
-    return;
+// BGMなし（ユーザー決定 2026-12-14、KNOT TOWN と同じ方式）：タイトルの開始ゲートは置かず、
+// ボタンは1回目のタップから効く。音はそのタップの中で AudioContext を生成・resume して解錠する（効果音のみ）。
+function refreshTitleButtons() {
+  const saved = loadSave();
+  if (saved && saved.status === "running") {
+    $("tapStartBtn").style.display = "none";
+    $("continueBtn").style.display = "flex";
+    $("newGameBtn").style.display = "flex";
+    $("titleHint").textContent = "セーブデータがあります";
   }
+}
+refreshTitleButtons();
+function onTitleTap(ev) {
+  if (!audioReady) initAudio();
   if (ev.target === $("tapStartBtn") && $("tapStartBtn").style.display !== "none") {
     playSfx("ok");
     clearSave();
@@ -297,13 +296,13 @@ $("titleScreen").addEventListener("click", onTitleTap);
 $("titleScreen").addEventListener("touchend", (ev) => { if (!audioReady) { ev.preventDefault(); onTitleTap(ev); } }, { passive: false });
 $("continueBtn").addEventListener("click", (ev) => {
   ev.stopPropagation();
-  if (!audioReady) return;
+  if (!audioReady) initAudio();
   const saved = loadSave();
   if (saved) { playSfx("ok"); adoptState(saved); }
 });
 $("newGameBtn").addEventListener("click", (ev) => {
   ev.stopPropagation();
-  if (!audioReady) return;
+  if (!audioReady) initAudio();
   playSfx("ok");
   clearSave();
   engine = E.createGame();
