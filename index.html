@@ -294,7 +294,8 @@ function onTitleTap(ev) {
   }
 }
 $("titleScreen").addEventListener("click", onTitleTap);
-$("titleScreen").addEventListener("touchend", (ev) => { if (!audioReady) { ev.preventDefault(); onTitleTap(ev); } }, { passive: false });
+// touchend 側で preventDefault すると「つづきから／はじめから」の click が発火せず初回タップが無反応になるため、
+// 解錠と開始はすべて click ハンドラ内で行う（click もユーザー操作として AudioContext を解錠できる）。
 $("continueBtn").addEventListener("click", (ev) => {
   ev.stopPropagation();
   if (!audioReady) initAudio();
