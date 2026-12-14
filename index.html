@@ -16,8 +16,8 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; }
-  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background: #141210; color: #f2ede4; display: flex; justify-content: center; }
-  #app { width: 100%; max-width: 480px; min-height: 100dvh; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background: #141210; color: #f2ede4; display: flex; justify-content: center; overflow: hidden; }
+  #app { width: 100%; max-width: 480px; height: 100dvh; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .ver { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: rgba(255,255,255,.55); z-index: 30; pointer-events: none; }
 
   .btn { display: flex; align-items: center; gap: 10px; width: 100%; height: 56px; padding: 0 14px;
@@ -39,16 +39,17 @@
   #titleBtns .btn, #resultBtns .btn { justify-content: center; text-align: center; }
   #titleHint { font-size: 13px; color: #ffd98a; text-align: center; min-height: 18px; text-shadow: 0 1px 4px #000; }
 
-  #gameScreen { display: none; flex-direction: column; min-height: 100dvh; padding-top: env(safe-area-inset-top); }
-  #stageHead { position: relative; height: 150px; flex: none; background: #33291d url("assets/bg-office.jpg") center / cover no-repeat; }
-  #stageHead::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10,8,6,.15), rgba(10,8,6,.85)); }
-  #stageHead .inner { position: absolute; inset: auto 0 0 0; padding: 10px 14px; }
+  #gameScreen { display: none; flex-direction: column; height: 100dvh; padding-top: env(safe-area-inset-top); overflow: hidden; }
+  /* 見出しは絵だけの帯にせず、期表示と操作に必要な最小限の細い帯にする */
+  #stageHead { position: relative; flex: none; background: #1d1813; border-bottom: 1px solid #4a3d28; }
+  #stageHead .inner { padding: 10px 60px 10px 14px; }
   #qTitle { font-size: 20px; font-weight: 800; text-shadow: 0 1px 4px #000; }
   #qSub { font-size: 13px; color: #e6dcc4; text-shadow: 0 1px 3px #000; }
   #muteBtn { position: absolute; top: 10px; right: 10px; width: 42px; height: 42px; border-radius: 50%;
     border: 1px solid #8a6f3c; background: rgba(28,24,20,.88); color: #f2ede4; font-size: 18px; cursor: pointer; z-index: 2; }
 
-  .gauges { padding: 10px 12px 2px; display: flex; flex-direction: column; gap: 6px; }
+  .gauges { padding: 10px 12px 2px; display: flex; flex-direction: column; gap: 6px; flex: none; }
+  #scrollArea { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .gauge { display: flex; align-items: center; gap: 8px; font-size: 12px; }
   .gauge .lbl { width: 86px; flex: none; color: #cfc4ae; white-space: nowrap; }
   .gauge .track { flex: 1; height: 8px; background: #2c2519; border-radius: 4px; overflow: hidden; }
@@ -56,7 +57,7 @@
   .gauge.warn .fill { background: #d07f3f; }
   .gauge.bad .fill { background: #d05a4d; }
   .gauge .num { width: 34px; text-align: right; font-weight: 800; flex: none; }
-  #accounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 12px 2px; }
+  #accounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 12px 2px; flex: none; }
   .acc { background: #211c16; border: 1px solid #4a3d28; border-radius: 8px; padding: 6px 8px; }
   .acc .num { font-size: 17px; font-weight: 800; }
   .acc .num.neg { color: #ff9a8a; }
@@ -71,11 +72,11 @@
   .member .st { font-size: 10px; margin-top: 3px; color: #bdb098; line-height: 1.5; }
   .member .st b { color: #f2ede4; }
 
-  #actions { padding: 8px 12px; display: flex; flex-direction: column; gap: 10px; }
+  #actions { padding: 8px 12px; display: flex; flex-direction: column; gap: 10px; flex: none; }
   #actions .cap { font-size: 13px; color: #e6dcc4; }
   .icon { flex: none; background-image: url("assets/icons.jpg"); background-size: 400% 100%; background-repeat: no-repeat; border-radius: 4px; width: 36px; height: 36px; }
-  #log { flex: 1; margin: 4px 12px 14px; background: #0d0b09; border: 1px solid #3a3122; border-radius: 10px;
-    padding: 10px 12px; font-size: 13px; line-height: 1.7; overflow-y: auto; min-height: 110px; white-space: pre-wrap; }
+  #log { flex: none; height: 150px; margin: 4px 12px 14px; background: #0d0b09; border: 1px solid #3a3122; border-radius: 10px;
+    padding: 10px 12px; font-size: 13px; line-height: 1.7; overflow-y: auto; white-space: pre-wrap; }
 
   #resultScreen { display: none; position: absolute; inset: 0; z-index: 15; flex-direction: column; align-items: center;
     background: #141210 url("assets/bg-factory.jpg") center / cover no-repeat; padding: calc(10dvh + env(safe-area-inset-top)) 24px 0; }
@@ -113,12 +114,14 @@
       <div class="gauge" id="gTrust"><span class="lbl">取締役会信任</span><span class="track"><span class="fill" id="trustFill" style="display:block"></span></span><span class="num" id="trustNum">65</span></div>
     </div>
     <div id="accounts"></div>
-    <div id="party"></div>
+    <div id="scrollArea">
+      <div id="party"></div>
+      <div id="log"></div>
+    </div>
     <div id="actions">
       <div class="cap">今期の稟議カード（1枚選ぶと四半期が進みます）</div>
       <div id="cardBtns" style="display:flex;flex-direction:column;gap:10px"></div>
     </div>
-    <div id="log"></div>
   </div>
 
   <div id="resultScreen">
@@ -210,7 +213,6 @@ function render() {
   $("qTitle").textContent = s.status === "running" ? E.quarterLabel(nextTurn) + "（" + nextTurn + "/8）" : "全8四半期終了";
   $("qSub").textContent = "完了 " + s.turn + "/8 四半期／残り稟議カード " +
     E.CARD_ORDER.reduce((n, k) => n + s.cards[k], 0) + "枚";
-  $("stageHead").style.backgroundImage = 'url("assets/' + (nextTurn % 2 === 0 ? "bg-factory.jpg" : "bg-office.jpg") + '")';
 
   $("auditNum").textContent = s.auditRisk;
   $("auditFill").style.width = s.auditRisk + "%";
