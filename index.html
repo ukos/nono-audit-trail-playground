@@ -29,6 +29,7 @@
   .btn .cnt { margin-left: auto; font-size: 12px; color: #ffd98a; flex: none; }
 
   #titleScreen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; z-index: 20;
+    padding-top: env(safe-area-inset-top);
     background: #141210 url("assets/bg-office.jpg") center / cover no-repeat; }
   #titleScreen::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10,8,6,.25), rgba(10,8,6,.8)); }
   #titleScreen > * { position: relative; }
@@ -37,7 +38,7 @@
   #titleBtns { margin-top: auto; margin-bottom: 8dvh; width: 88%; display: flex; flex-direction: column; gap: 12px; }
   #titleHint { font-size: 13px; color: #ffd98a; text-align: center; min-height: 18px; text-shadow: 0 1px 4px #000; }
 
-  #gameScreen { display: none; flex-direction: column; min-height: 100dvh; }
+  #gameScreen { display: none; flex-direction: column; min-height: 100dvh; padding-top: env(safe-area-inset-top); }
   #stageHead { position: relative; height: 150px; flex: none; background: #33291d url("assets/bg-office.jpg") center / cover no-repeat; }
   #stageHead::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10,8,6,.15), rgba(10,8,6,.85)); }
   #stageHead .inner { position: absolute; inset: auto 0 0 0; padding: 10px 14px; }
@@ -76,7 +77,7 @@
     padding: 10px 12px; font-size: 13px; line-height: 1.7; overflow-y: auto; min-height: 110px; white-space: pre-wrap; }
 
   #resultScreen { display: none; position: absolute; inset: 0; z-index: 15; flex-direction: column; align-items: center;
-    background: #141210 url("assets/bg-factory.jpg") center / cover no-repeat; padding: 10dvh 24px 0; }
+    background: #141210 url("assets/bg-factory.jpg") center / cover no-repeat; padding: calc(10dvh + env(safe-area-inset-top)) 24px 0; }
   #resultScreen::before { content: ""; position: absolute; inset: 0; background: rgba(10,8,6,.8); }
   #resultScreen > * { position: relative; }
   #resultTitle { font-size: 32px; font-weight: 900; letter-spacing: .04em; text-align: center; }
