@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>AUDIT TRAIL ― SYNDICATE LEDGER</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background: #141210; color: #f2ede4; display: flex; justify-content: center; }
+  #app { width: 100%; max-width: 480px; min-height: 100dvh; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+  .ver { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: rgba(255,255,255,.55); z-index: 30; pointer-events: none; }
+
+  .btn { display: flex; align-items: center; gap: 10px; width: 100%; height: 56px; padding: 0 14px;
+    background: rgba(28,24,20,.94); color: #f2ede4; border: 1px solid #8a6f3c; border-radius: 10px;
+    font-size: 16px; font-weight: 700; text-align: left; white-space: nowrap; overflow: hidden; cursor: pointer; }
+  .btn:active { background: rgba(84,66,38,.95); }
+  .btn small { font-size: 12px; font-weight: 400; color: #cfc4ae; overflow: hidden; text-overflow: ellipsis; }
+  .btn.disabled { opacity: .45; pointer-events: none; }
+  .btn .cnt { margin-left: auto; font-size: 12px; color: #ffd98a; flex: none; }
+
+  #titleScreen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; z-index: 20;
+    background: #141210 url("assets/bg-office.jpg") center / cover no-repeat; }
+  #titleScreen::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10,8,6,.25), rgba(10,8,6,.8)); }
+  #titleScreen > * { position: relative; }
+  #titleScreen .logo { width: 88%; margin-top: 9dvh; border-radius: 12px; box-shadow: 0 6px 30px rgba(0,0,0,.55); }
+  #titleScreen .mission { margin-top: 14px; font-size: 14px; color: #f0e7d3; text-shadow: 0 1px 4px #000; text-align: center; line-height: 1.6; padding: 0 18px; }
+  #titleBtns { margin-top: auto; margin-bottom: 8dvh; width: 88%; display: flex; flex-direction: column; gap: 12px; }
+  #titleHint { font-size: 13px; color: #ffd98a; text-align: center; min-height: 18px; text-shadow: 0 1px 4px #000; }
+
+  #gameScreen { display: none; flex-direction: column; min-height: 100dvh; }
+  #stageHead { position: relative; height: 150px; flex: none; background: #33291d url("assets/bg-office.jpg") center / cover no-repeat; }
+  #stageHead::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10,8,6,.15), rgba(10,8,6,.85)); }
+  #stageHead .inner { position: absolute; inset: auto 0 0 0; padding: 10px 14px; }
+  #qTitle { font-size: 20px; font-weight: 800; text-shadow: 0 1px 4px #000; }
+  #qSub { font-size: 13px; color: #e6dcc4; text-shadow: 0 1px 3px #000; }
+  #muteBtn { position: absolute; top: 10px; right: 10px; width: 42px; height: 42px; border-radius: 50%;
+    border: 1px solid #8a6f3c; background: rgba(28,24,20,.88); color: #f2ede4; font-size: 18px; cursor: pointer; z-index: 2; }
+
+  .gauges { padding: 10px 12px 2px; display: flex; flex-direction: column; gap: 6px; }
+  .gauge { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .gauge .lbl { width: 86px; flex: none; color: #cfc4ae; white-space: nowrap; }
+  .gauge .track { flex: 1; height: 8px; background: #2c2519; border-radius: 4px; overflow: hidden; }
+  .gauge .fill { height: 100%; background: #c9a24d; transition: width .4s; }
+  .gauge.warn .fill { background: #d07f3f; }
+  .gauge.bad .fill { background: #d05a4d; }
+  .gauge .num { width: 34px; text-align: right; font-weight: 800; flex: none; }
+  #accounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 12px 2px; }
+  .acc { background: #211c16; border: 1px solid #4a3d28; border-radius: 8px; padding: 6px 8px; }
+  .acc .num { font-size: 17px; font-weight: 800; }
+  .acc .num.neg { color: #ff9a8a; }
+  .acc .lbl { font-size: 11px; color: #cfc4ae; }
+
+  .divHead { padding: 10px 14px 0; font-size: 13px; font-weight: 800; color: #ffd98a; }
+  .members { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 6px 12px; }
+  .member { background: #211c16; border: 1px solid #4a3d28; border-radius: 10px; padding: 7px; }
+  .face { width: 100%; aspect-ratio: 1; border-radius: 6px; background-image: url("assets/portraits.jpg"); background-size: 400% 300%; background-repeat: no-repeat; }
+  .member .nm { font-size: 12px; font-weight: 700; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .member .rl { font-size: 11px; color: #cfc4ae; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .member .st { font-size: 10px; margin-top: 3px; color: #bdb098; line-height: 1.5; }
+  .member .st b { color: #f2ede4; }
+
+  #actions { padding: 8px 12px; display: flex; flex-direction: column; gap: 10px; }
+  #actions .cap { font-size: 13px; color: #e6dcc4; }
+  .icon { flex: none; background-image: url("assets/icons.jpg"); background-size: 400% 100%; background-repeat: no-repeat; border-radius: 4px; width: 36px; height: 36px; }
+  #log { flex: 1; margin: 4px 12px 14px; background: #0d0b09; border: 1px solid #3a3122; border-radius: 10px;
+    padding: 10px 12px; font-size: 13px; line-height: 1.7; overflow-y: auto; min-height: 110px; white-space: pre-wrap; }
+
+  #resultScreen { display: none; position: absolute; inset: 0; z-index: 15; flex-direction: column; align-items: center;
+    background: #141210 url("assets/bg-factory.jpg") center / cover no-repeat; padding: 10dvh 24px 0; }
+  #resultScreen::before { content: ""; position: absolute; inset: 0; background: rgba(10,8,6,.8); }
+  #resultScreen > * { position: relative; }
+  #resultTitle { font-size: 32px; font-weight: 900; letter-spacing: .04em; text-align: center; }
+  #resultDetail { margin-top: 16px; font-size: 15px; line-height: 1.8; text-align: center; color: #f0e7d3; }
+  #resultBtns { margin-top: auto; margin-bottom: 9dvh; width: 100%; display: flex; flex-direction: column; gap: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="titleScreen">
+    <img class="logo" src="assets/logo.jpg" alt="AUDIT TRAIL ― SYNDICATE LEDGER">
+    <div class="mission">帳簿と監査の綱引きで、8四半期を完走する。<br>企業グループの経営劇。</div>
+    <div id="titleBtns">
+      <div id="titleHint"></div>
+      <button class="btn" id="tapStartBtn">Tap to Start</button>
+      <button class="btn" id="continueBtn" style="display:none">つづきから</button>
+      <button class="btn" id="newGameBtn" style="display:none">はじめから</button>
+    </div>
+  </div>
+
+  <div id="gameScreen">
+    <div id="stageHead">
+      <button id="muteBtn" title="効果音 ON/OFF">♪</button>
+      <div class="inner">
+        <div id="qTitle">第1期 Q1</div>
+        <div id="qSub">稟議カードを1枚選んでください</div>
+      </div>
+    </div>
+    <div class="gauges">
+      <div class="gauge" id="gAudit"><span class="lbl">監査リスク</span><span class="track"><span class="fill" id="auditFill" style="display:block"></span></span><span class="num" id="auditNum">15</span></div>
+      <div class="gauge" id="gTrust"><span class="lbl">取締役会信任</span><span class="track"><span class="fill" id="trustFill" style="display:block"></span></span><span class="num" id="trustNum">65</span></div>
+    </div>
+    <div id="accounts"></div>
+    <div id="party"></div>
+    <div id="actions">
+      <div class="cap">今期の稟議カード（1枚選ぶと四半期が進みます）</div>
+      <div id="cardBtns" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+    <div id="log"></div>
+  </div>
+
+  <div id="resultScreen">
+    <div id="resultTitle"></div>
+    <div id="resultDetail"></div>
+    <div id="resultBtns">
+      <button class="btn" id="againBtn">もう一度経営する</button>
+    </div>
+  </div>
+
+  <div class="ver">v0.1</div>
+</div>
+
+<script src="nono-sfx.js"></script>
+<script>
+  SFX_FILES.click = ["click_001.mp3"];
+  SFX_FILES.ok = ["confirmation_001.mp3"];
+  SFX_FILES.done = ["confirmation_003.mp3"];
+  SFX_FILES.err = ["error_002.mp3"];
+  SFX_FILES.back = ["back_001.mp3"];
+  SFX_FILES.drop = ["drop_001.mp3"];
+</script>
+<script src="engine.js"></script>
+<script>
+"use strict";
+const E = window.SyndicateEngine;
+const $ = (id) => document.getElementById(id);
+
+let AC = null, master = null, muted = false, audioReady = false;
+function initAudio() {
+  if (!AC) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) {
+      AC = new Ctx();
+      master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
+      sfxInit(AC, master, "assets/sfx/");
+    }
+  }
+  if (AC && AC.state === "suspended") AC.resume();
+  audioReady = true;
+}
+function playSfx(name) { if (!muted) sfx(name); }
+
+let engine = null;
+function saveGame() {
+  if (!engine) return;
+  try { localStorage.setItem(E.SAVE_KEY, JSON.stringify(engine.state)); } catch (e) {}
+}
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(E.SAVE_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s || s.appId !== "syndicate_ledger" || !Array.isArray(s.actors) || !s.accounts) return null;
+    return s;
+  } catch (e) { return null; }
+}
+function clearSave() { try { localStorage.removeItem(E.SAVE_KEY); } catch (e) {} }
+function adoptState(state) {
+  engine = { state: state, rng: Math.random };
+  render();
+  if (state.status === "finished") showResult(); else showGame();
+}
+
+function showGame() {
+  $("titleScreen").style.display = "none";
+  $("resultScreen").style.display = "none";
+  $("gameScreen").style.display = "flex";
+}
+function showResult() {
+  const s = engine.state;
+  $("gameScreen").style.display = "none";
+  $("titleScreen").style.display = "none";
+  const rs = $("resultScreen");
+  rs.style.display = "flex";
+  rs.style.backgroundImage = 'url("assets/' + (s.outcome === "victory" ? "bg-office.jpg" : "bg-factory.jpg") + '")';
+  $("resultTitle").textContent = E.outcomeLabel(s);
+  $("resultDetail").textContent = E.outcomeDetail(s);
+  playSfx(s.outcome === "victory" ? "done" : "err");
+}
+
+const ACC_LABEL = [["cash", "現預金"], ["ar", "売掛金"], ["inventory", "棚卸資産"], ["ap", "買掛金"], ["debt", "有利子負債"], ["operatingProfit", "営業利益"]];
+const STAT_LABEL = [["wrath", "反"], ["fear", "恐"], ["respect", "納"], ["loyalty", "協"], ["ambition", "野"]];
+function facePos(i) { return (i % 4) * (100 / 3) + "% " + Math.floor(i / 4) * 50 + "%"; }
+
+function render() {
+  const s = engine.state;
+  const nextTurn = Math.min(s.turn + 1, s.maxTurns);
+  $("qTitle").textContent = s.status === "running" ? E.quarterLabel(nextTurn) + "（" + nextTurn + "/8）" : "全8四半期終了";
+  $("qSub").textContent = "完了 " + s.turn + "/8 四半期／残り稟議カード " +
+    E.CARD_ORDER.reduce((n, k) => n + s.cards[k], 0) + "枚";
+  $("stageHead").style.backgroundImage = 'url("assets/' + (nextTurn % 2 === 0 ? "bg-factory.jpg" : "bg-office.jpg") + '")';
+
+  $("auditNum").textContent = s.auditRisk;
+  $("auditFill").style.width = s.auditRisk + "%";
+  $("gAudit").className = "gauge" + (s.auditRisk >= 80 ? " bad" : s.auditRisk >= 45 ? " warn" : "");
+  $("trustNum").textContent = s.boardTrust;
+  $("trustFill").style.width = s.boardTrust + "%";
+  $("gTrust").className = "gauge" + (s.boardTrust <= 20 ? " bad" : s.boardTrust <= 40 ? " warn" : "");
+
+  $("accounts").innerHTML = ACC_LABEL.map(([k, l]) =>
+    '<div class="acc"><span class="num' + (s.accounts[k] < 0 ? " neg" : "") + '">' + s.accounts[k] +
+    '</span><br><span class="lbl">' + l + "</span></div>").join("");
+
+  $("party").innerHTML = E.DIVISIONS.map((d) => {
+    const members = s.actors.map((a, i) => ({ a: a, i: i })).filter((x) => x.a.factionId === d.id);
+    return '<div class="divHead">' + d.name + "</div>" +
+      '<div class="members">' + members.map((x) =>
+        '<div class="member"><div class="face" style="background-position:' + facePos(x.i) + '"></div>' +
+        '<div class="nm">' + x.a.name + '</div><div class="rl">' + x.a.role + "</div>" +
+        '<div class="st">' + STAT_LABEL.map(([k, l]) => l + " <b>" + x.a.stats[k] + "</b>").join(" ") + "</div></div>").join("") +
+      "</div>";
+  }).join("");
+
+  $("cardBtns").innerHTML = E.CARD_ORDER.map((key) => {
+    const c = E.CARDS[key];
+    const left = s.cards[key];
+    return '<button class="btn' + (left <= 0 ? " disabled" : "") + '" data-card="' + key + '">' +
+      '<span class="icon" style="background-position:' + (c.iconIndex * (100 / 3)) + '% 0"></span>' +
+      "<span>" + c.label + "</span><small>" + c.desc + '</small><span class="cnt">残' + left + "</span></button>";
+  }).join("");
+  document.querySelectorAll("[data-card]").forEach((b) => {
+    b.addEventListener("click", () => onCard(b.dataset.card));
+  });
+
+  $("log").textContent = s.logs.slice(-40).join("\n");
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function onCard(key) {
+  if (!engine || engine.state.status !== "running") return;
+  playSfx("click");
+  E.stepQuarter(engine, key);
+  saveGame();
+  render();
+  if (engine.state.status === "finished") showResult();
+}
+
+$("againBtn").addEventListener("click", () => {
+  playSfx("ok");
+  clearSave();
+  engine = E.createGame();
+  saveGame();
+  render();
+  showGame();
+});
+$("muteBtn").addEventListener("click", () => {
+  muted = !muted;
+  $("muteBtn").textContent = muted ? "―" : "♪";
+  if (!muted) playSfx("click");
+});
+
+function onTitleTap(ev) {
+  if (!audioReady) {
+    initAudio();
+    playSfx("click");
+    const saved = loadSave();
+    if (saved && saved.status === "running") {
+      $("tapStartBtn").style.display = "none";
+      $("continueBtn").style.display = "flex";
+      $("newGameBtn").style.display = "flex";
+      $("titleHint").textContent = "セーブデータがあります";
+    } else {
+      $("titleHint").textContent = "音の準備ができました。もう一度タップで開始します";
+    }
+    return;
+  }
+  if (ev.target === $("tapStartBtn") && $("tapStartBtn").style.display !== "none") {
+    playSfx("ok");
+    clearSave();
+    engine = E.createGame();
+    saveGame();
+    render();
+    showGame();
+  }
+}
+$("titleScreen").addEventListener("click", onTitleTap);
+$("titleScreen").addEventListener("touchend", (ev) => { if (!audioReady) { ev.preventDefault(); onTitleTap(ev); } }, { passive: false });
+$("continueBtn").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  if (!audioReady) return;
+  const saved = loadSave();
+  if (saved) { playSfx("ok"); adoptState(saved); }
+});
+$("newGameBtn").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  if (!audioReady) return;
+  playSfx("ok");
+  clearSave();
+  engine = E.createGame();
+  saveGame();
+  render();
+  showGame();
+});
+</script>
+</body>
+</html>
