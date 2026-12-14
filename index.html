@@ -36,6 +36,7 @@
   #titleScreen .logo { width: 88%; margin-top: 9dvh; border-radius: 12px; box-shadow: 0 6px 30px rgba(0,0,0,.55); }
   #titleScreen .mission { margin-top: 14px; font-size: 14px; color: #f0e7d3; text-shadow: 0 1px 4px #000; text-align: center; line-height: 1.6; padding: 0 18px; }
   #titleBtns { margin-top: 26px; width: 88%; display: flex; flex-direction: column; gap: 12px; }
+  #titleBtns .btn, #resultBtns .btn { justify-content: center; text-align: center; }
   #titleHint { font-size: 13px; color: #ffd98a; text-align: center; min-height: 18px; text-shadow: 0 1px 4px #000; }
 
   #gameScreen { display: none; flex-direction: column; min-height: 100dvh; padding-top: env(safe-area-inset-top); }
@@ -93,9 +94,9 @@
     <div class="mission">帳簿と監査の綱引きで、8四半期を完走する。<br>企業グループの経営劇。</div>
     <div id="titleBtns">
       <div id="titleHint"></div>
-      <button class="btn" id="tapStartBtn">Tap to Start</button>
-      <button class="btn" id="continueBtn" style="display:none">つづきから</button>
+      <button class="btn" id="tapStartBtn">はじめから</button>
       <button class="btn" id="newGameBtn" style="display:none">はじめから</button>
+      <button class="btn" id="continueBtn" style="display:none">つづきから</button>
     </div>
   </div>
 
@@ -278,7 +279,7 @@ function refreshTitleButtons() {
     $("tapStartBtn").style.display = "none";
     $("continueBtn").style.display = "flex";
     $("newGameBtn").style.display = "flex";
-    $("titleHint").textContent = "セーブデータがあります";
+    $("titleHint").style.display = "none";
   }
 }
 refreshTitleButtons();
@@ -305,6 +306,11 @@ $("continueBtn").addEventListener("click", (ev) => {
 $("newGameBtn").addEventListener("click", (ev) => {
   ev.stopPropagation();
   if (!audioReady) initAudio();
+  // セーブがある状態の「はじめから」は、データを消す前に確認を3回取る（共通ルール）。
+  // 1回でもキャンセルすればセーブはそのまま残る。
+  if (!window.confirm("セーブデータを消して、はじめから始めますか？")) return;
+  if (!window.confirm("本当に消しますか？ 消したデータは元に戻せません。")) return;
+  if (!window.confirm("最終確認です。セーブデータを消して開始します。")) return;
   playSfx("ok");
   clearSave();
   engine = E.createGame();
