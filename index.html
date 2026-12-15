@@ -322,8 +322,10 @@ function openPicker(key) {
   document.querySelectorAll("#pickerBtns [data-div]").forEach((b) => {
     b.addEventListener("click", () => {
       playSfx("ok");
+      const key = pickerCard;
+      const div = b.dataset.div;
       closePicker();
-      playCard(pickerCard, b.dataset.div);
+      playCard(key, div);
     });
   });
   $("pickerModal").classList.add("open");

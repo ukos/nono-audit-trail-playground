@@ -510,5 +510,14 @@ const adaptivePolicy = {
     missing.length ? "missing=" + missing.join(",") : "refs=" + refs.size);
 }
 
+// --- UI wiring regression: picker must capture the card key before closePicker() nulls it ---
+{
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const iCapture = html.indexOf("const key = pickerCard;");
+  const iClose = html.indexOf("closePicker();", iCapture);
+  const iPlay = html.indexOf("playCard(key, div);", iCapture);
+  check("UI配線: ピッカーは閉じる前にカードキーを保持し、そのキーで実行する", iCapture >= 0 && iClose > iCapture && iPlay > iClose);
+}
+
 console.log("\n=== " + pass + " passed, " + fail + " failed ===");
 process.exit(fail ? 1 : 0);
