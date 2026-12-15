@@ -78,6 +78,21 @@
   #log { flex: none; height: 150px; margin: 4px 12px 14px; background: #0d0b09; border: 1px solid #3a3122; border-radius: 10px;
     padding: 10px 12px; font-size: 13px; line-height: 1.7; overflow-y: auto; white-space: pre-wrap; }
 
+  #focusPanel { flex: none; margin: 6px 12px 0; padding: 7px 10px; background: #241d12; border: 1px solid #6b5626; border-radius: 8px;
+    font-size: 12px; color: #e6dcc4; line-height: 1.5; }
+  #focusPanel b { color: #ffd98a; }
+  #focusPanel.none { background: #1c1a16; border-color: #3a3122; color: #bdb098; }
+
+  .modalLayer { display: none; position: absolute; inset: 0; z-index: 40; background: rgba(5,4,3,.78);
+    align-items: center; justify-content: center; padding: 16px; }
+  .modalLayer.open { display: flex; }
+  .modalCard { width: 100%; max-width: 440px; background: #1d1813; border: 1px solid #8a6f3c; border-radius: 14px;
+    padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  .modalCard h3 { font-size: 18px; font-weight: 800; color: #ffd98a; }
+  .modalCard .mtext { font-size: 14px; line-height: 1.7; color: #f0e7d3; }
+  .modalCard img.evimg { width: 100%; border-radius: 10px; display: block; }
+  .modalCard .btn { height: auto; min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
+
   #resultScreen { display: none; position: absolute; inset: 0; z-index: 15; flex-direction: column; align-items: center;
     background: #141210 url("assets/bg-factory.jpg") center / cover no-repeat; padding: calc(10dvh + env(safe-area-inset-top)) 24px 0; }
   #resultScreen::before { content: ""; position: absolute; inset: 0; background: rgba(10,8,6,.8); }
@@ -114,6 +129,7 @@
       <div class="gauge" id="gTrust"><span class="lbl">取締役会信任</span><span class="track"><span class="fill" id="trustFill" style="display:block"></span></span><span class="num" id="trustNum">65</span></div>
     </div>
     <div id="accounts"></div>
+    <div id="focusPanel" class="none">監査の着眼点：なし</div>
     <div id="scrollArea">
       <div id="party"></div>
       <div id="log"></div>
@@ -132,7 +148,24 @@
     </div>
   </div>
 
-  <div class="ver">v0.1</div>
+  <div id="pickerModal" class="modalLayer">
+    <div class="modalCard">
+      <h3 id="pickerTitle">対象部門の選択</h3>
+      <div id="pickerBtns" style="display:flex;flex-direction:column;gap:10px"></div>
+      <button class="btn" id="pickerCancel" style="justify-content:center;text-align:center">やめる</button>
+    </div>
+  </div>
+
+  <div id="eventModal" class="modalLayer">
+    <div class="modalCard">
+      <img class="evimg" id="eventImg" alt="">
+      <h3 id="eventTitle"></h3>
+      <div class="mtext" id="eventText"></div>
+      <div id="eventBtns" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+  </div>
+
+  <div class="ver">v0.2</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -176,14 +209,15 @@ function loadSave() {
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (!s || s.appId !== "syndicate_ledger" || !Array.isArray(s.actors) || !s.accounts) return null;
-    return s;
+    return E.normalizeState(s); // v0.1 セーブは新フィールドを既定値で補って引き継ぐ
+
   } catch (e) { return null; }
 }
 function clearSave() { try { localStorage.removeItem(E.SAVE_KEY); } catch (e) {} }
 function adoptState(state) {
   engine = { state: state, rng: Math.random };
   render();
-  if (state.status === "finished") showResult(); else showGame();
+  if (state.status === "finished") showResult(); else { showGame(); checkEvent(); }
 }
 
 function showGame() {
@@ -221,6 +255,16 @@ function render() {
   $("trustFill").style.width = s.boardTrust + "%";
   $("gTrust").className = "gauge" + (s.boardTrust <= 20 ? " bad" : s.boardTrust <= 40 ? " warn" : "");
 
+  const fi = E.focusInfo(s);
+  const fp = $("focusPanel");
+  if (fi) {
+    fp.className = "";
+    fp.innerHTML = "監査の着眼点：<b>" + fi.label + "</b>を注視（" + fi.note + "／精査でリスク増加分×" + fi.scrutiny + (fi.level >= 2 ? "・深化" : "") + "）";
+  } else {
+    fp.className = "none";
+    fp.textContent = "監査の着眼点：なし";
+  }
+
   $("accounts").innerHTML = ACC_LABEL.map(([k, l]) =>
     '<div class="acc"><span class="num' + (s.accounts[k] < 0 ? " neg" : "") + '">' + s.accounts[k] +
     '</span><br><span class="lbl">' + l + "</span></div>").join("");
@@ -252,11 +296,64 @@ function render() {
 
 function onCard(key) {
   if (!engine || engine.state.status !== "running") return;
+  if (engine.state.pendingEvent != null) { checkEvent(); return; }
   playSfx("click");
-  E.stepQuarter(engine, key);
+  if (E.CARDS[key].targeted) { openPicker(key); return; }
+  playCard(key, null);
+}
+
+function playCard(key, divisionId) {
+  E.stepQuarter(engine, key, divisionId);
   saveGame();
   render();
-  if (engine.state.status === "finished") showResult();
+  if (engine.state.status === "finished") { showResult(); return; }
+  checkEvent();
+}
+
+/* --- 対象部門ピッカー（対象カード共通） --- */
+let pickerCard = null;
+function openPicker(key) {
+  pickerCard = key;
+  const s = engine.state;
+  $("pickerTitle").textContent = E.CARDS[key].label + "：対象部門の選択";
+  $("pickerBtns").innerHTML = E.cardTargetInfo(s, key).map((t) =>
+    '<button class="btn" data-div="' + t.divisionId + '"><span>' + t.name + "</span><small>" +
+    t.main + "<br>" + t.sub + "</small></button>").join("");
+  document.querySelectorAll("#pickerBtns [data-div]").forEach((b) => {
+    b.addEventListener("click", () => {
+      playSfx("ok");
+      closePicker();
+      playCard(pickerCard, b.dataset.div);
+    });
+  });
+  $("pickerModal").classList.add("open");
+}
+function closePicker() { $("pickerModal").classList.remove("open"); pickerCard = null; }
+$("pickerCancel").addEventListener("click", () => { playSfx("back"); closePicker(); });
+
+/* --- 四半期イベント（転機）モーダル --- */
+function checkEvent() {
+  if (!engine || engine.state.status !== "running") return;
+  const def = E.maybeStartEvent(engine);
+  if (!def) return;
+  saveGame(); // pending を保存し、再開時に再発火しないようにする
+  render();
+  $("eventImg").src = "assets/" + def.image;
+  $("eventTitle").textContent = def.title;
+  $("eventText").textContent = def.text;
+  $("eventBtns").innerHTML = def.choices.map((c) =>
+    '<button class="btn" data-choice="' + c.id + '"><span>' + c.label + "</span><small>" + c.desc + "</small></button>").join("");
+  document.querySelectorAll("#eventBtns [data-choice]").forEach((b) => {
+    b.addEventListener("click", () => {
+      playSfx("ok");
+      E.applyEventChoice(engine, b.dataset.choice);
+      $("eventModal").classList.remove("open");
+      saveGame();
+      render();
+      if (engine.state.status === "finished") showResult();
+    });
+  });
+  $("eventModal").classList.add("open");
 }
 
 $("againBtn").addEventListener("click", () => {
